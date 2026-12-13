@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -126,9 +127,12 @@ func Load(cmd *cobra.Command) (*Config, error) {
 		c.ActionTypes[i] = strings.TrimSpace(actionType)
 	}
 
-	for i, allowChannel := range c.AllowChannels {
-		c.AllowChannels[i] = strings.TrimSpace(allowChannel)
+	for i, channel := range c.AllowChannels {
+		c.AllowChannels[i] = strings.TrimSpace(channel)
 	}
+	c.AllowChannels = slices.DeleteFunc(c.AllowChannels, func(channel string) bool {
+		return channel == ""
+	})
 
 	if len(c.DeviceAddrStrs) != 0 {
 		c.DeviceAddrs = make([]castdns.CastEntry, 0, len(c.DeviceAddrStrs))

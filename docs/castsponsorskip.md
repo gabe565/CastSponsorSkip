@@ -24,6 +24,7 @@ castsponsorskip [flags]
 
 ```
       --action-types strings               SponsorBlock action types to handle. Shorter segments that overlap with content can be muted instead of skipped. (default [skip,mute])
+      --allow-channels strings             Comma-separated list of channel names to never skip sponsored segments for (case-insensitive)
   -c, --categories strings                 Comma-separated list of SponsorBlock categories to skip (default [sponsor])
       --config string                      Config file path
       --devices strings                    Comma-separated list of device addresses. This will disable discovery and is not recommended unless discovery fails
