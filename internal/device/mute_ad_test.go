@@ -50,7 +50,7 @@ func TestMuteAdUnmutesWhenSessionCloses(t *testing.T) {
 			switch {
 			case payloadType == "GET_STATUS" && namespace == "urn:x-cast:com.google.cast.receiver":
 				resp := cast.ReceiverStatusResponse{
-					PayloadHeader: cast.PayloadHeader{Type: "RECEIVER_STATUS", RequestId: requestID},
+					Type: "RECEIVER_STATUS", RequestId: requestID,
 				}
 				resp.Status.Applications = []cast.Application{
 					{AppId: "233637DE", DisplayName: "YouTube", TransportId: "transport-1"},
@@ -58,7 +58,7 @@ func TestMuteAdUnmutesWhenSessionCloses(t *testing.T) {
 				recvChan <- castMessage(t, resp)
 			case payloadType == "GET_STATUS" && namespace == "urn:x-cast:com.google.cast.media":
 				recvChan <- castMessage(t, cast.MediaStatusResponse{
-					PayloadHeader: cast.PayloadHeader{Type: "MEDIA_STATUS", RequestId: requestID},
+					Type: "MEDIA_STATUS", RequestId: requestID,
 					Status: []cast.Media{{
 						MediaSessionId: 1,
 						PlayerState:    StatePlaying,
