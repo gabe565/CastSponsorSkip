@@ -14,9 +14,10 @@ const (
 
 	FlagNetworkInterface = "network-interface"
 
-	FlagSkipSponsors = "skip-sponsors"
-	FlagCategories   = "categories"
-	FlagActionTypes  = "action-types"
+	FlagSkipSponsors  = "skip-sponsors"
+	FlagCategories    = "categories"
+	FlagActionTypes   = "action-types"
+	FlagAllowChannels = "allow-channels"
 
 	FlagYouTubeAPIKey = "youtube-api-key"
 	FlagMuteAds       = "mute-ads"

@@ -26,9 +26,10 @@ type Config struct {
 	NetworkInterfaceName string         `yaml:"network-interface"`
 	NetworkInterface     *net.Interface `yaml:"-"`
 
-	SkipSponsors bool     `yaml:"skip-sponsors"`
-	Categories   []string `yaml:"categories"`
-	ActionTypes  []string `yaml:"action-types"`
+	SkipSponsors  bool     `yaml:"skip-sponsors"`
+	Categories    []string `yaml:"categories"`
+	ActionTypes   []string `yaml:"action-types"`
+	AllowChannels []string `yaml:"allow-channels"`
 
 	YouTubeAPIKey string `yaml:"youtube-api-key"`
 	MuteAds       bool   `yaml:"mute-ads"`
@@ -88,6 +89,11 @@ func RegisterFlags(cmd *cobra.Command) {
 		names.FlagActionTypes,
 		c.ActionTypes,
 		"SponsorBlock action types to handle. Shorter segments that overlap with content can be muted instead of skipped.",
+	)
+	fs.StringSlice(
+		names.FlagAllowChannels,
+		c.AllowChannels,
+		"Comma-separated list of channel names to never skip sponsored segments for (case-insensitive)",
 	)
 
 	fs.String(

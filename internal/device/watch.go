@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"os"
 	"runtime/debug"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -212,7 +214,11 @@ func (d *Device) tick() error {
 			if d.meta.CurrVideoID != "" {
 				d.logger.Info("Detected video stream.", "video_id", d.meta.CurrVideoID)
 				d.meta.PrevVideoID = d.meta.CurrVideoID
-				go d.querySegments()
+				if d.channelAllowed() {
+					d.logger.Info("Channel is allowed. Not skipping segments.", "channel", d.meta.CurrArtist)
+				} else {
+					go d.querySegments()
+				}
 			}
 			d.unmuteSegment()
 			break
@@ -349,6 +355,15 @@ func (d *Device) queryVideoID() {
 	d.segments = nil
 	d.prevSegmentIdx = NoSkippedSegment
 
+	if d.channelAllowed() {
+		// Clear the video ID so the next video is always treated as new,
+		// even if it's the same one that was playing before this one.
+		d.meta.CurrVideoID = ""
+		d.meta.PrevVideoID = ""
+		d.logger.Info("Channel is allowed. Not skipping segments.", "channel", d.meta.CurrArtist)
+		return
+	}
+
 	if d.config.YouTubeAPIKey == "" {
 		d.logger.Error("Video ID not set. Please configure a YouTube API key.")
 	} else {
@@ -447,6 +462,12 @@ func (d *Device) unmuteSegment() {
 			d.logger.Warn("Failed to unmute after video change.", "error", err.Error())
 		}
 	}
+}
+
+func (d *Device) channelAllowed() bool {
+	return slices.ContainsFunc(d.config.AllowChannels, func(channel string) bool {
+		return strings.EqualFold(channel, d.meta.CurrArtist)
+	})
 }
 
 func (d *Device) querySegments() {

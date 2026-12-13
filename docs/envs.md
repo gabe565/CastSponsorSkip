@@ -3,6 +3,7 @@
 | Name | Usage | Default |
 | --- | --- | --- |
 | `CSS_ACTION_TYPES` | SponsorBlock action types to handle. Shorter segments that overlap with content can be muted instead of skipped. | `skip,mute` |
+| `CSS_ALLOW_CHANNELS` | Comma-separated list of channel names to never skip sponsored segments for (case-insensitive) | ` ` |
 | `CSS_CATEGORIES` | Comma-separated list of SponsorBlock categories to skip | `sponsor` |
 | `CSS_DEVICES` | Comma-separated list of device addresses. This will disable discovery and is not recommended unless discovery fails | ` ` |
 | `CSS_DISCOVER_INTERVAL` | Interval to restart the DNS discovery client | `5m0s` |
