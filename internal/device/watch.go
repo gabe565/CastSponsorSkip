@@ -30,6 +30,7 @@ const (
 
 	NoMutedSegment   = -1
 	NoSkippedSegment = -1
+	NoPosition       = -1
 )
 
 //nolint:gochecknoglobals
@@ -58,6 +59,7 @@ type Device struct {
 	prevSegmentIdx    int
 	prevSegmentIgnore time.Time
 	mutedSegmentID    int
+	lastPosition      float32
 }
 
 func NewDevice(config *config.Config, entry castdns.CastEntry, opts ...Option) *Device {
@@ -94,6 +96,7 @@ func NewDevice(config *config.Config, entry castdns.CastEntry, opts ...Option) *
 		logger:         logger,
 		mutedSegmentID: NoMutedSegment,
 		prevSegmentIdx: NoSkippedSegment,
+		lastPosition:   NoPosition,
 	}
 
 	for _, opt := range opts {
@@ -211,6 +214,7 @@ func (d *Device) tick() error {
 		if d.meta.CurrVideoID != d.meta.PrevVideoID {
 			d.segments = nil
 			d.prevSegmentIdx = NoSkippedSegment
+			d.lastPosition = NoPosition
 			if d.meta.CurrVideoID != "" {
 				d.logger.Info("Detected video stream.", "video_id", d.meta.CurrVideoID)
 				d.meta.PrevVideoID = d.meta.CurrVideoID
@@ -224,12 +228,7 @@ func (d *Device) tick() error {
 			break
 		}
 
-		for i, segment := range d.segments {
-			if (segment.Segment[0]+float32(d.config.SkipDelay.Seconds())) <= castMedia.CurrentTime &&
-				castMedia.CurrentTime < segment.Segment[1]-1 {
-				d.handleSegment(castMedia, castVol, segment, i)
-			}
-		}
+		d.handleSegments(castMedia, castVol)
 
 		if d.mutedSegmentID != NoMutedSegment {
 			segment := d.segments[d.mutedSegmentID]
@@ -320,6 +319,7 @@ func (d *Device) onMessage(msg *api.CastMessage) {
 		d.unmuteSegment()
 		d.segments = nil
 		d.prevSegmentIdx = NoSkippedSegment
+		d.lastPosition = NoPosition
 		d.meta.Clear()
 	}
 }
@@ -354,6 +354,7 @@ func (d *Device) queryVideoID() {
 	d.unmuteSegment()
 	d.segments = nil
 	d.prevSegmentIdx = NoSkippedSegment
+	d.lastPosition = NoPosition
 
 	if d.channelAllowed() {
 		// Clear the video ID so the next video is always treated as new,
@@ -413,6 +414,37 @@ func (d *Device) muteAd(castVol *cast.Volume) {
 	} else if !errors.Is(err, application.ErrNoMediaSkipad) {
 		d.logger.Warn("Failed to skip ad.", "error", err.Error())
 	}
+}
+
+// backwardJumpTolerance is how far past a segment's end the previous position may be
+// before re-entering that segment is treated as a backward jump instead of normal playback.
+const backwardJumpTolerance = 5
+
+func (d *Device) handleSegments(castMedia *cast.Media, castVol *cast.Volume) {
+	for i, segment := range d.segments {
+		if (segment.Segment[0]+float32(d.config.SkipDelay.Seconds())) <= castMedia.CurrentTime &&
+			castMedia.CurrentTime < segment.Segment[1]-1 {
+			if segment.ActionType == sponsorblock.ActionTypeSkip && d.isBackwardJump(segment) {
+				// Position jumped from well past this segment back into it. This is either the
+				// user seeking back on purpose, or the device briefly reporting an ad's position
+				// before flagging it as an ad (#78). In both cases, don't seek the main video.
+				d.logger.Debug("Ignoring backward jump into segment.",
+					"category", segment.Category,
+					"from", time.Duration(d.lastPosition)*time.Second,
+					"to", time.Duration(castMedia.CurrentTime)*time.Second,
+				)
+				d.prevSegmentIdx = i
+				d.prevSegmentIgnore = time.Now().Add(d.config.IgnoreSegmentDuration)
+				continue
+			}
+			d.handleSegment(castMedia, castVol, segment, i)
+		}
+	}
+	d.lastPosition = castMedia.CurrentTime
+}
+
+func (d *Device) isBackwardJump(segment sponsorblock.Segment) bool {
+	return d.lastPosition != NoPosition && d.lastPosition > segment.Segment[1]+backwardJumpTolerance
 }
 
 func (d *Device) handleSegment(castMedia *cast.Media, castVol *cast.Volume, segment sponsorblock.Segment, i int) {
