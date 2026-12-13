@@ -16,7 +16,7 @@ require (
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.1.0
 	github.com/stretchr/testify v1.12.1
-	github.com/vishen/go-chromecast v0.3.4
+	github.com/vishen/go-chromecast v0.3.5-0.20261012194523-17b10a3630ac
 	google.golang.org/api v0.318.0
 )
 
