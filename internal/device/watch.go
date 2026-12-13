@@ -230,7 +230,8 @@ func (d *Device) tick() error {
 
 		if !allowed {
 			for i, segment := range d.segments {
-				if (segment.Segment[0]+float32(d.config.SkipDelay.Seconds())) <= castMedia.CurrentTime && castMedia.CurrentTime < segment.Segment[1]-1 {
+				if (segment.Segment[0]+float32(d.config.SkipDelay.Seconds())) <= castMedia.CurrentTime &&
+					castMedia.CurrentTime < segment.Segment[1]-1 {
 					d.handleSegment(castMedia, castVol, segment, i)
 				}
 			}
@@ -385,11 +386,18 @@ func (d *Device) queryVideoID() {
 }
 
 func (d *Device) muteAd(castVol *cast.Volume) {
-	var shouldUnmute bool
 	if d.config.MuteAds && !castVol.Muted {
 		d.logger.Info("Detected ad. Muting and attempting to skip...")
 		if err := d.app.SetMuted(true); err == nil {
-			shouldUnmute = true
+			// Unmute in a defer so the device is not left muted if Skipad
+			// panics (e.g. the receiver closing the session mid-ad). Once
+			// muted, a later tick sees the device as already muted and would
+			// never unmute it.
+			defer func() {
+				if err := d.app.SetMuted(false); err != nil {
+					d.logger.Warn("Failed to unmute ad.", "error", err.Error())
+				}
+			}()
 		} else {
 			d.logger.Warn("Failed to mute ad.", "error", err.Error())
 		}
@@ -402,12 +410,6 @@ func (d *Device) muteAd(castVol *cast.Volume) {
 	} else if !errors.Is(err, application.ErrNoMediaSkipad) {
 		d.logger.Warn("Failed to skip ad.", "error", err.Error())
 	}
-
-	if shouldUnmute {
-		if err := d.app.SetMuted(false); err != nil {
-			d.logger.Warn("Failed to unmute ad.", "error", err.Error())
-		}
-	}
 }
 
 func (d *Device) handleSegment(castMedia *cast.Media, castVol *cast.Volume, segment sponsorblock.Segment, i int) {
@@ -417,7 +419,13 @@ func (d *Device) handleSegment(castMedia *cast.Media, castVol *cast.Volume, segm
 	case sponsorblock.ActionTypeSkip:
 		if i == d.prevSegmentIdx {
 			if now := time.Now(); now.Before(d.prevSegmentIgnore) {
-				d.logger.Debug("Ignoring segment.", "category", segment.Category, "from", from, "to", to, "until", d.prevSegmentIgnore.Truncate(time.Second).String())
+				d.logger.Debug(
+					"Ignoring segment.",
+					"category", segment.Category,
+					"from", from,
+					"to", to,
+					"until", d.prevSegmentIgnore.Truncate(time.Second).String(),
+				)
 				d.prevSegmentIgnore = now.Add(d.config.IgnoreSegmentDuration)
 				return
 			}

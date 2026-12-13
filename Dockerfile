@@ -1,9 +1,5 @@
-FROM --platform=$BUILDPLATFORM tonistiigi/xx:1.6.1 AS xx
-
-FROM --platform=$BUILDPLATFORM golang:1.24.0-alpine AS go-builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine AS go-builder
 WORKDIR /app
-
-COPY --from=xx / /
 
 COPY go.mod go.sum ./
 RUN go mod download
@@ -12,12 +8,14 @@ COPY *.go ./
 COPY cmd/ cmd/
 COPY internal/ internal/
 
-ARG TARGETPLATFORM
+ARG TARGETOS
+ARG TARGETARCH
 RUN --mount=type=cache,target=/root/.cache \
-  CGO_ENABLED=0 xx-go build -ldflags="-w -s" -trimpath -tags grpcnotrace
+  CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" \
+  go build -ldflags="-w -s" -trimpath -tags grpcnotrace
 
 
-FROM alpine:3.21.3
+FROM alpine:3.25.0
 WORKDIR /app
 
 RUN apk add --no-cache tzdata

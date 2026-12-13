@@ -28,17 +28,17 @@ castsponsorskip [flags]
       --config string                      Config file path
       --devices strings                    Comma-separated list of device addresses. This will disable discovery and is not recommended unless discovery fails
       --discover-interval duration         Interval to restart the DNS discovery client (default 5m0s)
-  -h, --help                               help for castsponsorskip
+  -h, --help[=true|false]                  help for castsponsorskip
       --ignore-segment-duration duration   Ignores the previous sponsored segment for a set amount of time. Useful if you want to to go back and watch a segment. (default 1m0s)
       --log-format string                  Log format (one of: auto, color, plain, json) (default "auto")
       --log-level string                   Log level (one of: debug, info, warn, error, none) (default "info")
-      --mute-ads                           Mutes the device while an ad is playing (default true)
+      --mute-ads[=true|false]              Mutes the device while an ad is playing (default true)
   -i, --network-interface string           Network interface to use for multicast dns discovery. (default all interfaces)
       --paused-interval duration           Interval to scan paused devices (default 1m0s)
       --playing-interval duration          Interval to scan playing devices (default 500ms)
       --skip-delay duration                Delay skipping the start of a segment
-      --skip-sponsors                      Skip sponsored segments with SponsorBlock (default true)
-  -v, --version                            version for castsponsorskip
+      --skip-sponsors[=true|false]         Skip sponsored segments with SponsorBlock (default true)
+  -v, --version[=true|false]               version for castsponsorskip
       --youtube-api-key string             YouTube API key for fallback video identification (required on some Chromecast devices).
 ```
 

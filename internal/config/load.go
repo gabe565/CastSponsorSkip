@@ -14,7 +14,7 @@ import (
 	"gabe565.com/castsponsorskip/internal/config/sponsorblockcast"
 	"gabe565.com/utils/must"
 	"github.com/knadh/koanf/parsers/yaml"
-	"github.com/knadh/koanf/providers/env"
+	"github.com/knadh/koanf/providers/env/v2"
 	"github.com/knadh/koanf/providers/file"
 	"github.com/knadh/koanf/providers/posflag"
 	"github.com/knadh/koanf/providers/structs"
@@ -81,15 +81,21 @@ func Load(cmd *cobra.Command) (*Config, error) {
 	}
 
 	// Load envs
-	if err := k.Load(env.ProviderWithValue(EnvPrefix, ".", func(k string, v string) (string, any) {
-		k = strings.ReplaceAll(strings.ToLower(strings.TrimPrefix(k, EnvPrefix)), "_", "-")
+	if err := k.Load(env.Provider(".", env.Opt{
+		Prefix: EnvPrefix,
+		TransformFunc: func(k, v string) (string, any) {
+			k = strings.ReplaceAll(strings.ToLower(strings.TrimPrefix(k, EnvPrefix)), "_", "-")
 
-		switch k {
-		case names.FlagDevices, names.FlagCategories, names.FlagActionTypes, names.FlagAllowChannels:
-			return k, strings.Split(v, ",")
-		default:
-			return k, v
-		}
+			switch k {
+			case names.FlagDevices, names.FlagCategories, names.FlagActionTypes, names.FlagAllowChannels:
+				if v == "" {
+					return k, []string{}
+				}
+				return k, strings.Split(v, ",")
+			default:
+				return k, v
+			}
+		},
 	}), nil); err != nil {
 		return nil, err
 	}
@@ -127,6 +133,9 @@ func Load(cmd *cobra.Command) (*Config, error) {
 	if len(c.DeviceAddrStrs) != 0 {
 		c.DeviceAddrs = make([]castdns.CastEntry, 0, len(c.DeviceAddrStrs))
 		for _, device := range c.DeviceAddrStrs {
+			if device == "" {
+				continue
+			}
 			u := url.URL{Host: device}
 
 			castEntry := castdns.CastEntry{
