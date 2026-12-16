@@ -1,4 +1,4 @@
-FROM alpine:3.25.0
+FROM alpine:3.25.1
 WORKDIR /app
 
 RUN apk add --no-cache tzdata
