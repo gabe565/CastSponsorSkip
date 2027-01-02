@@ -2,6 +2,7 @@ package device
 
 import (
 	"encoding/json"
+	"io"
 	"log/slog"
 	"sync"
 	"testing"
@@ -21,7 +22,7 @@ import (
 
 // newSeekRecordingApp starts an application against a mock connection that
 // reports a playing YouTube video and records the time of every SEEK sent.
-func newSeekRecordingApp(t *testing.T) (*application.Application, func() []float64) {
+func newSeekRecordingApp(t *testing.T, firstSeekErr error) (*application.Application, func() []float64) {
 	t.Helper()
 	recvChan := make(chan *pb.CastMessage, 5)
 	var mu sync.Mutex
@@ -37,12 +38,10 @@ func newSeekRecordingApp(t *testing.T) (*application.Application, func() []float
 	conn.On("MsgChan").Return(recvChan)
 	conn.On("Start", mock.Anything, mock.Anything).Return(nil)
 	conn.On("Send", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
-		Run(func(args mock.Arguments) {
-			requestID := args.Int(0)
-			payload, err := json.Marshal(args.Get(1))
+		Return(func(requestID int, msg cast.Payload, _, _, namespace string) error {
+			payload, err := json.Marshal(msg)
 			require.NoError(t, err)
 			payloadType, _ := jsonparser.GetString(payload, "type")
-			namespace := args.String(4)
 
 			switch {
 			case payloadType == "GET_STATUS" && namespace == "urn:x-cast:com.google.cast.receiver":
@@ -63,9 +62,13 @@ func newSeekRecordingApp(t *testing.T) (*application.Application, func() []float
 				require.NoError(t, err)
 				mu.Lock()
 				seeks = append(seeks, currentTime)
-				mu.Unlock()
+				defer mu.Unlock()
+				if len(seeks) == 1 {
+					return firstSeekErr
+				}
 			}
-		}).Return(nil)
+			return nil
+		})
 
 	app := application.NewApplication(
 		application.WithConnection(conn),
@@ -128,7 +131,7 @@ func TestDevice_handleSegments(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			app, seeks := newSeekRecordingApp(t)
+			app, seeks := newSeekRecordingApp(t, nil)
 			d := &Device{
 				config:         &config.Config{IgnoreSegmentDuration: time.Minute},
 				app:            app,
@@ -151,4 +154,30 @@ func TestDevice_handleSegments(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestDevice_failedSeek(t *testing.T) {
+	app, seeks := newSeekRecordingApp(t, io.ErrClosedPipe)
+	d := &Device{
+		config: &config.Config{IgnoreSegmentDuration: time.Minute},
+		app:    app,
+		logger: slog.New(slog.DiscardHandler),
+		segments: []sponsorblock.Segment{
+			{Segment: [2]float32{10, 20}, ActionType: sponsorblock.ActionTypeSkip},
+			{Segment: [2]float32{20, 30}, ActionType: sponsorblock.ActionTypeSkip},
+		},
+		prevSegmentIdx: NoSkippedSegment,
+		lastPosition:   NoPosition,
+	}
+	media := &cast.Media{CurrentTime: 12}
+	d.handleSegments(media, &cast.Volume{})
+	assert.Equal(t, []float64{20.1}, seeks())
+	assert.Equal(t, float32(12), media.CurrentTime)
+	assert.Equal(t, float32(12), d.lastPosition)
+
+	// The next update can retry the failed seek and skip both adjacent segments.
+	media.CurrentTime = 13
+	d.handleSegments(media, &cast.Volume{})
+	assert.Equal(t, []float64{20.1, 20.1, 30.1}, seeks())
+	assert.Equal(t, float32(30), d.lastPosition)
 }
